@@ -4,13 +4,14 @@ Conversations, decisions and findings, newest session last. This file is public:
 
 ## Current status
 
-**Milestone 0:** built, tested locally and deployed to Vercel. Waiting for the device tests.
+**Milestone 0:** the X4 Pro and KOReader on the Viwoods both connect, download and open the article. One check is left: a wrong password in KOReader on the Viwoods. Next is Milestone 1, starting with the Neon and Vercel Blob setup.
 
 ## Open items
 
 - Does an article with missing images count as readable in the 9 in 10 target? If not, images (Milestone 4) should come before the two-week trial. Decide before Milestone 3 ends.
 - Images on logged-in pages: the server has no cookies, so some downloads will fail. Is caption or alt text enough? Decide before Milestone 4.
-- The open questions in `PLAN.md`. Milestone 0 logs should answer the first one (whether the X4 Pro sends its login before a 401).
+- Malayalam on the X4 Pro: test an embedded font in Milestone 2, or read Malayalam only on the Viwoods? See "Device findings".
+- The open questions in `PLAN.md`. The first one is answered under "Device findings".
 
 ## 2026-12-23: plan review and Milestone 0
 
@@ -45,3 +46,10 @@ Conversations, decisions and findings, newest session last. This file is public:
 - Vercel's free plan keeps runtime logs for one hour, so read them right after testing a device.
 - Preview deployments may need a Vercel login. Devices must use the production address.
 - The deployed catalogue works in a browser with the right login, refuses a wrong password, and keeps `Content-Length` on Vercel.
+
+### Device findings (from the request logs)
+
+- **X4 Pro** (`ESP32 HTTP Client/1.0`): sends Basic auth straight away when a login is saved, without waiting for a 401. It uses only `GET`, never `HEAD`. A request with a wrong login got a 401. It follows the navigation feed to the unread feed and the download, so no fallback was needed.
+- **KOReader on the Viwoods** (2026.07.1): also sends Basic auth straight away. It sends `HEAD` before `GET` for feeds, so `HEAD` support matters.
+- **Malayalam:** displays properly on the Viwoods. The X4 Pro has no support for Indic scripts. An embedded font might not be enough, because Malayalam also needs the device to shape and join letters.
+- Paging and long lists are still untested on both.
