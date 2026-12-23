@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.vercel/
+.tools/
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+
+# Secrets: only the example may be committed
+.env*
+!.env.example
