@@ -4,13 +4,17 @@ Conversations, decisions and findings, newest session last. This file is public:
 
 ## Current status
 
-**Milestone 0:** the X4 Pro and KOReader on the Viwoods both connect, download and open the article. One check is left: a wrong password in KOReader on the Viwoods. Next is Milestone 1, starting with the Neon and Vercel Blob setup.
+**Milestone 0:** both must-have devices connect, download and open the article. One check has not been confirmed: a wrong password in KOReader on the Viwoods.
+
+**Milestone 1:** built and tested locally. Waiting for the owner to create tokens, load the extension and run the checks against the real server.
 
 ## Open items
 
 - Does an article with missing images count as readable in the 9 in 10 target? If not, images (Milestone 4) should come before the two-week trial. Decide before Milestone 3 ends.
 - Images on logged-in pages: the server has no cookies, so some downloads will fail. Is caption or alt text enough? Decide before Milestone 4.
 - Malayalam on the X4 Pro: test an embedded font in Milestone 2, or read Malayalam only on the Viwoods? See "Device findings".
+- Milestone 2 replaces the shared catalogue login with `read` tokens. They are 43 characters, which is a lot to type on the X4 Pro. Decide how to enter them, or whether shorter ones are acceptable.
+- Add PGlite as a test-only package? The SQL has only been checked by hand against a local Postgres 17, so the repository has no automated tests for it.
 - The open questions in `PLAN.md`. The first one is answered under "Device findings".
 
 ## 2026-12-23: plan review and Milestone 0
@@ -53,3 +57,29 @@ Conversations, decisions and findings, newest session last. This file is public:
 - **KOReader on the Viwoods** (2026.07.1): also sends Basic auth straight away. It sends `HEAD` before `GET` for feeds, so `HEAD` support matters.
 - **Malayalam:** displays properly on the Viwoods. The X4 Pro has no support for Indic scripts. An embedded font might not be enough, because Malayalam also needs the device to shape and join letters.
 - Paging and long lists are still untested on both.
+
+## 2026-12-24: Milestone 1
+
+### Decided by the owner
+
+- Blob store in Mumbai instead of Singapore. The functions stay in Singapore, and a save makes only one or two Blob calls.
+- Approved packages: `@vercel/blob`, `@neondatabase/serverless` and `esbuild`. `@types/chrome` (types only) was added along with them.
+
+### Technical decisions
+
+- **Migrations** are plain SQL files in `/migrations`. They run in each production build, before the new version goes live, so nobody needs the database address locally to deploy.
+- **Save order:** blob first, then the article row. If the row fails, the blob is deleted and the extension tries again.
+- **`captured_at`** was added to the data model. A capture that is not newer than the stored one is ignored, which also makes repeated requests harmless. Times in the future are treated as now.
+- **Saving again** moves the article to the top (`saved_at` changes) and deletes the replaced blob. A readable article stays `ready`.
+- **Every save stays `pending`** until Milestone 2 adds extraction.
+- **`GET /api/articles`** was added. It returns 204 for a valid save token and nothing else, for the extension's connection test.
+- **Bearer tokens** are found by their hash instead of compared one by one, so response times reveal nothing useful.
+- **The catalogue still uses the login from the environment variables** until Milestone 2, so the devices keep working.
+- **The extension saves when its popup opens**, so messages also show on pages where it cannot run, such as `chrome://` pages.
+- **Captures are stored in IndexedDB before sending**, and removed only after a final answer from the server. Retries run every 5 minutes, at browser start and after a successful save.
+- **Removed before sending:** scripts, styles, form fields, iframes, comments, `data-*` attributes and all metadata except descriptive tags such as the author. JSON-LD is also removed because it is a script. Reconsider that if Milestone 2 often misses authors or dates.
+
+### Learned
+
+- Vercel blocks a Blob store for 30 days if the free limits are exceeded (1 GB, and 2,000 advanced operations such as uploads).
+- An extension can only skip CORS after the owner grants access to the server's address in the options page.

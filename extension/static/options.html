@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pinne options</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="options">
+    <h1>Pinne</h1>
+    <form id="form">
+      <label for="server">Server address</label>
+      <input id="server" type="url" required placeholder="https://" autocomplete="off" />
+      <label for="token">Save token</label>
+      <input id="token" type="password" required autocomplete="off" />
+      <button type="submit">Save and test connection</button>
+    </form>
+    <p id="status" role="status"></p>
+    <script src="options.js"></script>
+  </body>
+</html>

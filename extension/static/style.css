@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; }
+body { font: 14px/1.45 system-ui, sans-serif; margin: 16px; }
+body.popup { width: 260px; }
+body.options { max-width: 480px; margin: 40px auto; padding: 0 16px; }
+p { margin: 0 0 8px; }
+#status { font-weight: 600; overflow-wrap: anywhere; }
+label { display: block; margin: 16px 0 4px; font-weight: 600; }
+input { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
+button { font: inherit; padding: 6px 12px; margin-top: 12px; }
+.link { background: none; border: 0; padding: 0; margin: 4px 0 0; text-decoration: underline; cursor: pointer; }
