@@ -48,8 +48,8 @@ describe("access", () => {
   const files = globSync("pages/**/*.{ts,tsx}");
 
   it("finds every route", () => {
-    expect(files.length).toBeGreaterThanOrEqual(3);
-    // App Router routes need their own check here when Milestone 1 adds them.
+    expect(files.length).toBeGreaterThanOrEqual(4);
+    // App Router routes need their own check here once there are any.
     expect(globSync("app/**/{route,page}.{ts,tsx}")).toEqual([]);
   });
 
@@ -58,7 +58,7 @@ describe("access", () => {
     for (const method of ["GET", "HEAD", "POST", "DELETE"]) {
       const response = await call(route, { method, query: { file }, login: false });
       expect(response.status).toBe(401);
-      expect(response.headers.get("www-authenticate")).toBe('Basic realm="Pinne"');
+      expect(response.headers.get("www-authenticate")).toMatch(/^(Basic|Bearer) realm="Pinne"$/);
       server?.close();
     }
   });

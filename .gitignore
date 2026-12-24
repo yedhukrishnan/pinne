@@ -2,6 +2,7 @@ node_modules/
 .next/
 .vercel/
 .tools/
+extension/dist/
 next-env.d.ts
 *.tsbuildinfo
 .DS_Store

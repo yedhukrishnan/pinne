@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { isAuthorized } from "@/lib/auth/basic";
+import { logRequest } from "@/lib/log";
 
 type Reply = {
   status?: number;
@@ -7,13 +8,6 @@ type Reply = {
   body: string | Uint8Array;
   headers?: Record<string, string>;
 };
-
-/** Reports the kind of login sent. Never log the header itself. */
-function authKind(header: string | null): string {
-  if (!header) return "none";
-  const scheme = /^(basic|digest|bearer) /i.exec(header);
-  return scheme ? scheme[1].toLowerCase() : "other";
-}
 
 /** The address the device used, so every link in a feed stays on the same host. */
 function requestOrigin(request: NextApiRequest): string {
@@ -62,15 +56,7 @@ export async function deviceRoute(
   const status = reply.status ?? 200;
   const body = typeof reply.body === "string" ? Buffer.from(reply.body) : reply.body;
 
-  console.log(
-    JSON.stringify({
-      method: request.method,
-      path: request.url?.split("?")[0],
-      userAgent: request.headers["user-agent"] ?? null,
-      auth: authKind(authHeader),
-      status,
-    }),
-  );
+  logRequest(request, status);
 
   response.writeHead(status, {
     "Content-Type": reply.type,

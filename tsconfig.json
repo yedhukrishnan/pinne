@@ -10,6 +10,7 @@
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
@@ -17,7 +18,8 @@
     "incremental": true,
     "jsx": "react-jsx",
     "types": [
-      "node"
+      "node",
+      "chrome"
     ],
     "plugins": [
       {
