@@ -110,6 +110,7 @@ The owner would like one EPUB a day with the news from mathrubhumi.com, availabl
 - **Schedule:** 00:00 UTC, so between 5:30 and 6:30 am in India. Vercel does not retry a failed run, so the next issue covers everything since the last one, up to two days. `npm run news` creates an issue by hand.
 - **Versions:** the owner asked that running it again keeps the old issue. Each manual run adds a new version of the day's issue, covering the same period as the first. Scheduled runs create only one issue per Indian date, because Vercel can repeat a run. They are recognized by the `x-vercel-cron-schedule` header.
 - The latest 7 days are kept in Postgres, with all their versions. No Blob storage is used.
+- **Design:** the owner wanted a nicer layout with a front page. An issue has a cover for the device library, a front page, a contents page with sections, and links to the next article. The lead story is simply the newest Kerala article. The styles are simple and set no fonts, so device settings still apply. EPUBs are built on request, so older issues get design changes when downloaded again.
 - **Pages with under 200 characters are skipped**, because they are usually videos, galleries or previews.
 - **Fetching is limited** to the news site's own address, without redirects, 4 pages at a time.
 - **XHTML is rebuilt from an allowlist** instead of cleaning the original markup, so nothing unexpected gets through and the result is always valid. Links within a page, such as footnotes, lose their link for now. Fix that when saved articles use it.

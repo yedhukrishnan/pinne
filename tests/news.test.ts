@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from "fflate";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ listIssues: vi.fn(), saveIssue: vi.fn() }));
@@ -6,7 +7,7 @@ vi.mock("@/lib/db/news", () => db);
 import { collectNews, fetchPage } from "@/lib/news/collect";
 import { parseFeed } from "@/lib/news/feed";
 import { createIssue, indianDate } from "@/lib/news/issue";
-import { issueName, issueTitle, parseIssueName } from "@/lib/news/epub";
+import { buildIssueEpub, issueName, issueTitle, parseIssueName } from "@/lib/news/epub";
 import { SECTIONS, SITE } from "@/lib/news/mathrubhumi";
 
 const HOUR = 3_600_000;
@@ -81,6 +82,44 @@ describe("issue names", () => {
 
   it.each(["", "2026-13-40", "2026-12-28-0", "2026-12-28-x", "x2026-12-28"])("refuses %j", (name) => {
     expect(parseIssueName(name)).toBeNull();
+  });
+});
+
+describe("buildIssueEpub", () => {
+  const article = (title: string) => ({
+    title,
+    author: null,
+    url: SITE,
+    publishedAt: now.toISOString(),
+    bodyXhtml: `<p>${"word &amp; ".repeat(60)}</p>`,
+  });
+  const files = unzipSync(
+    buildIssueEpub(
+      { date: "2026-12-28", version: 1 },
+      [
+        { name: "One", articles: [article("A <1>"), article("A2"), article("A3")] },
+        { name: "Empty", articles: [] },
+        { name: "Two", articles: [article("B1")] },
+      ],
+      now,
+    ),
+  );
+  const front = strFromU8(files["OEBPS/front.xhtml"]);
+
+  it("puts the lead and one story from each section on the front page", () => {
+    const links = [...front.matchAll(/<a href="([^"]+)">([^<]+)/g)].map(([, file, title]) => [file, title]);
+    expect(links.slice(0, 3)).toEqual([
+      ["article-1.xhtml", "A &lt;1&gt;"],
+      ["article-2.xhtml", "A2"],
+      ["article-4.xhtml", "B1"],
+    ]);
+    expect(front).not.toContain("Empty");
+    expect(front).toMatch(/word &amp; word …|&amp; …/); // the excerpt never cuts an entity
+  });
+
+  it("links each article to the next one, except the last", () => {
+    expect(strFromU8(files["OEBPS/article-3.xhtml"])).toContain('<a href="article-4.xhtml">B1</a>');
+    expect(strFromU8(files["OEBPS/article-4.xhtml"])).not.toContain('href="article-');
   });
 });
 

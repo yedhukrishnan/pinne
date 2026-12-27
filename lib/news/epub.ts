@@ -1,6 +1,8 @@
-import { buildBook } from "../epub/build.ts";
+import { buildBook, chapterFile, CONTENTS_FILE } from "../epub/build.ts";
+import { escapeXml } from "../xml.ts";
 import type { IssueKey } from "../db/news.ts";
-import type { NewsSection } from "./collect.ts";
+import type { NewsArticle, NewsSection } from "./collect.ts";
+import { COVER_PNG } from "./cover.ts";
 
 /** Latin letters, so devices without Malayalam fonts can still show the title. */
 export function issueTitle({ date, version }: IssueKey): string {
@@ -18,8 +20,62 @@ export function parseIssueName(name: string): IssueKey | null {
   return { date: match[1], version: Number(match[2] ?? 1) };
 }
 
+// Sizes are relative, so the reader's own font settings still apply.
+const CSS = `
+.masthead { text-align: center; border-bottom: 3px solid #000; margin: 0 0 0.3em; padding: 0 0 0.2em; }
+.masthead .name { font-size: 2.2em; font-weight: bold; line-height: 1.3; margin: 0; }
+.masthead .paper { font-size: 1em; margin: 0; }
+.dateline { font-size: 0.8em; text-align: center; border-bottom: 1px solid #000; margin: 0 0 1em; padding: 0 0 0.3em; }
+.front a { text-decoration: none; }
+.front .lead { font-size: 1.5em; font-weight: bold; line-height: 1.3; margin: 0 0 0.3em; text-align: left; }
+.front .story { font-size: 1.05em; font-weight: bold; line-height: 1.35; margin: 0; text-align: left; }
+.front .kicker { border-top: 1px solid #000; margin-top: 0.8em; padding-top: 0.4em; margin-bottom: 0.1em; }
+.front .first { border-top: 0; margin-top: 0; padding-top: 0; }
+.front .all { text-align: center; font-weight: bold; border: 1px solid #000; margin: 1.2em 0 0; padding: 0.4em; }
+nav .section { display: block; font-size: 1.1em; border-bottom: 2px solid #000; margin: 1.2em 0 0; padding: 0 0 0.2em; }
+nav ol ol li { border-bottom: 1px solid #aaa; padding: 0.5em 0; line-height: 1.35; }
+`;
+
+const indianTime = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("ml-IN", { ...options, timeZone: "Asia/Kolkata" });
+const longDate = indianTime({ dateStyle: "full" });
+const shortDate = indianTime({ day: "numeric", month: "long" });
+const clock = indianTime({ hour: "numeric", minute: "2-digit" });
+
+/** The start of the article as escaped text, cut between words. */
+function excerpt(bodyXhtml: string, length = 220): string {
+  const text = bodyXhtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")} …`;
+}
+
+/** The masthead, the lead story, and the top stories from every section. */
+function frontPage(issue: IssueKey, sections: NewsSection[]): string {
+  let number = 0;
+  const stories = sections.map(({ name, articles }) => ({
+    name,
+    articles: articles.map((article) => ({ ...article, file: chapterFile(++number) })),
+  }));
+  const link = ({ title, file }: NewsArticle & { file: string }) => `<a href="${file}">${escapeXml(title)}</a>`;
+  const day = longDate.format(new Date(`${issue.date}T12:00:00Z`));
+  const edition = issue.version > 1 ? ` · പതിപ്പ് ${issue.version}` : "";
+
+  const top = stories.flatMap(({ name, articles }, index) => {
+    // The first section already has the lead story.
+    const story = articles[index === 0 ? 1 : 0];
+    return story ? [`<p class="kicker">${escapeXml(name)}</p>\n<p class="story">${link(story)}</p>`] : [];
+  });
+  const lead = stories[0]?.articles[0];
+  return `<div class="front">
+<div class="masthead"><p class="name">പിന്നെ</p><p class="paper">മാതൃഭൂമി വാർത്തകൾ</p></div>
+<p class="dateline">${day} · ${number} വാർത്തകൾ${edition}</p>
+${lead ? `<p class="kicker first">പ്രധാന വാർത്ത</p>\n<p class="lead">${link(lead)}</p>\n<p>${excerpt(lead.bodyXhtml)}</p>` : ""}
+${top.join("\n")}
+<p class="all"><a href="${CONTENTS_FILE}">എല്ലാ വാർത്തകളും</a></p>
+</div>`;
+}
+
 export function buildIssueEpub(issue: IssueKey, sections: NewsSection[], createdAt: Date): Uint8Array {
-  const time = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const filled = sections.filter(({ articles }) => articles.length);
   return buildBook({
     identifier: `urn:pinne:news:${issueName(issue)}`,
     title: issueTitle(issue),
@@ -28,15 +84,27 @@ export function buildIssueEpub(issue: IssueKey, sections: NewsSection[], created
     language: "ml",
     source: "https://www.mathrubhumi.com/",
     updatedAt: createdAt,
+    cover: COVER_PNG,
+    frontXhtml: frontPage(issue, filled),
     showContents: true,
-    sections: sections.map((section) => ({
+    contentsTitle: "ഉള്ളടക്കം",
+    endLinks: { next: "അടുത്തത്", contents: "ഉള്ളടക്കം" },
+    css: CSS,
+    sections: filled.map((section) => ({
       name: section.name,
-      chapters: section.articles.map((article) => ({
-        title: article.title,
-        details: [article.author, time.format(new Date(article.publishedAt))].filter((line) => line !== null),
-        url: article.url,
-        bodyXhtml: article.bodyXhtml,
-      })),
+      chapters: section.articles.map((article, index) => {
+        const published = new Date(article.publishedAt);
+        return {
+          kicker: `${section.name} · ${index + 1}/${section.articles.length}`,
+          title: article.title,
+          details: [article.author, `${shortDate.format(published)}, ${clock.format(published)}`].filter(
+            (line) => line !== null,
+          ),
+          url: article.url,
+          urlLabel: "വെബ്സൈറ്റിൽ വായിക്കുക",
+          bodyXhtml: article.bodyXhtml,
+        };
+      }),
     })),
   });
 }
