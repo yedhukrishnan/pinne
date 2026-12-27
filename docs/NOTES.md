@@ -106,7 +106,7 @@ The owner would like one EPUB a day with the news from mathrubhumi.com, availabl
 
 ### Technical decisions
 
-- **Sections and limits:** Kerala 10, India 6, World 5, Sports 5, Cinema 4. These are in `lib/news/mathrubhumi.ts`. The site's main feed was not used because it is mostly features, shopping and videos.
+- **Sections and limits:** Kerala 14, India 8, World 8. The owner removed Sports and Cinema, and their places were shared out. These are in `lib/news/mathrubhumi.ts`. The site's main feed was not used because it is mostly features, shopping and videos.
 - **Schedule:** 00:00 UTC, so between 5:30 and 6:30 am in India. Vercel does not retry a failed run, so the next issue covers everything since the last one, up to two days. `npm run news` creates today's issue by hand.
 - **One issue per Indian date.** Running the job twice does nothing the second time. The latest 7 issues are kept in Postgres, and no Blob storage is used.
 - **Pages with under 200 characters are skipped**, because they are usually videos, galleries or previews.
