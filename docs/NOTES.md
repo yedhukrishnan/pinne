@@ -113,5 +113,6 @@ The owner would like one EPUB a day with the news from mathrubhumi.com, availabl
 - **Fetching is limited** to the news site's own address, without redirects, 4 pages at a time.
 - **XHTML is rebuilt from an allowlist** instead of cleaning the original markup, so nothing unexpected gets through and the result is always valid. Links within a page, such as footnotes, lose their link for now. Fix that when saved articles use it.
 - **`jsdom` instead of `linkedom`:** `linkedom` had unfixed high-severity warnings about crafted pages, and Pinne parses any page that is saved.
+- **`jsdom` is bundled** through `transpilePackages`. Otherwise the job crashed while loading on Vercel, though it worked locally. `jsdom` 27 and later `require()` ESM modules, and the same crash appears locally with `NODE_OPTIONS=--no-experimental-require-module npm start`. Use that to check new packages before deploying. Version 26 avoids the problem but has a known vulnerability.
 - Vercel calls its cron jobs a legacy feature that will move to Schedules, which is in beta. No removal date was found.
 - News text must not be used as a test fixture, because this repository is public.
