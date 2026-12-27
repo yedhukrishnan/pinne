@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { isAuthorized } from "@/lib/auth/basic";
-import { logRequest } from "@/lib/log";
+import { logError, logRequest } from "@/lib/log";
 
 type Reply = {
   status?: number;
@@ -26,7 +26,7 @@ export const notFound: Reply = { status: 404, type: "text/plain; charset=utf-8",
 export async function deviceRoute(
   request: NextApiRequest,
   response: NextApiResponse,
-  handler: (origin: string) => Reply,
+  handler: (origin: string) => Reply | Promise<Reply>,
 ): Promise<void> {
   const authHeader = request.headers.authorization ?? null;
   const allowed = isAuthorized(authHeader, {
@@ -50,7 +50,12 @@ export async function deviceRoute(
       headers: { Allow: "GET, HEAD" },
     };
   } else {
-    reply = handler(requestOrigin(request));
+    try {
+      reply = await handler(requestOrigin(request));
+    } catch (error) {
+      logError("catalogue", error);
+      reply = { status: 500, type: "text/plain; charset=utf-8", body: "Something went wrong\n" };
+    }
   }
 
   const status = reply.status ?? 200;

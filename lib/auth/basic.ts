@@ -12,7 +12,7 @@ export function parseBasicAuth(header: string | null): Credentials | null {
 }
 
 /** Hashing first gives equal lengths, which timingSafeEqual requires. */
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
   const digest = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(digest(a), digest(b));
 }

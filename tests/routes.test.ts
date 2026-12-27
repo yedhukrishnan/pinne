@@ -48,7 +48,7 @@ describe("access", () => {
   const files = globSync("pages/**/*.{ts,tsx}");
 
   it("finds every route", () => {
-    expect(files.length).toBeGreaterThanOrEqual(4);
+    expect(files.length).toBeGreaterThanOrEqual(7);
     // App Router routes need their own check here once there are any.
     expect(globSync("app/**/{route,page}.{ts,tsx}")).toEqual([]);
   });
@@ -80,7 +80,7 @@ describe("catalogue", () => {
     const bytes = new Uint8Array(await response.arrayBuffer());
     expect(response.headers.get("content-type")).toBe("application/epub+zip");
     expect(response.headers.get("content-length")).toBe(String(bytes.length));
-    expect(Object.keys(unzipSync(bytes))).toContain("OEBPS/article.xhtml");
+    expect(Object.keys(unzipSync(bytes))).toContain("OEBPS/article-1.xhtml");
   });
 
   it("answers HEAD with the size and no body", async () => {

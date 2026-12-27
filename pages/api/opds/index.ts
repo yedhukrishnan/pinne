@@ -19,6 +19,13 @@ export default function handler(request: NextApiRequest, response: NextApiRespon
             updated,
             url: `${origin}/opds/unread`,
           },
+          {
+            id: "urn:pinne:news",
+            title: "News",
+            summary: "A new issue every morning",
+            updated,
+            url: `${origin}/opds/news`,
+          },
         ],
       ),
     };

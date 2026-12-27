@@ -4,5 +4,11 @@
   "regions": [
     "sin1"
   ],
-  "buildCommand": "npm run migrate && npm run build"
+  "buildCommand": "npm run migrate && npm run build",
+  "crons": [
+    {
+      "path": "/api/cron/news",
+      "schedule": "0 0 * * *"
+    }
+  ]
 }

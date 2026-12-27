@@ -29,7 +29,7 @@ Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.
 ```
 
 - **Type** is required. Use `feat` for a new feature and `fix` for a bug fix. Otherwise use `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style` or `test`.
-- **Scope** is optional: a noun in parentheses naming the part of the code, such as `feat(opds):`. Use `opds`, `epub`, `auth`, `extraction`, `db`, `extension` or `library` where one fits.
+- **Scope** is optional: a noun in parentheses naming the part of the code, such as `feat(opds):`. Use `opds`, `epub`, `auth`, `extraction`, `db`, `extension`, `library` or `news` where one fits.
 - **Description** follows the colon and one space. Keep it a short summary of the change.
 - **Body** is optional in the spec but **required here**. Start it one blank line after the description. In plain language, say what changed and why, with any detail a later reader would need. Use short paragraphs or bullets, wrapped at 72 characters.
 - **Footers** are optional and start one blank line after the body, as `Token: value` or `Token #value`. Use `-` instead of spaces in the token, as in `Reviewed-by: Z`.
@@ -43,5 +43,6 @@ House style: lowercase types, and descriptions that start with a lowercase verb 
 
 - `npm test`: unit and route tests
 - `npm run epubcheck`: validates generated EPUBs (needs Java)
+- `npm run news`: creates today's news issue in the database set in `.env.local`
 - `npm run build:extension`: bundles the extension into `extension/dist`
 - `npm run typecheck` and `npm run build`

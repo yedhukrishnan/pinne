@@ -6,7 +6,11 @@ Conversations, decisions and findings, newest session last. This file is public:
 
 **Milestone 0:** both must-have devices connect, download and open the article. One check has not been confirmed: a wrong password in KOReader on the Viwoods.
 
-**Milestone 1:** built and tested locally. Waiting for the owner to create tokens, load the extension and run the checks against the real server.
+**Milestone 1:** deployed. Waiting for the owner to create tokens, load the extension and run the checks against the real server.
+
+**Daily news issue:** built ahead of the rest of Milestone 2. Waiting for the owner to set `CRON_SECRET` and check an issue on the Viwoods.
+
+**Milestone 2:** extraction and EPUB generation exist and are used by the news issue. Still to do: use them for saved articles, serve those in the live feed, replace the shared catalogue login with `read` tokens, and add the planned test pages.
 
 ## Open items
 
@@ -83,3 +87,31 @@ Conversations, decisions and findings, newest session last. This file is public:
 
 - Vercel blocks a Blob store for 30 days if the free limits are exceeded (1 GB, and 2,000 advanced operations such as uploads).
 - An extension can only skip CORS after the owner grants access to the server's address in the options page.
+
+## 2026-12-27: idea for a daily news EPUB
+
+The owner would like one EPUB a day with the news from mathrubhumi.com, available on the devices. RSS import is out of scope for v1 in `PLAN.md`, so building it needs a scope change.
+
+- The Malayalam and English sites both publish official RSS feeds, with more by section. They contain titles, links and categories, but no article text.
+- In one article checked from each site, the text was in the page's HTML, so the Milestone 2 extraction should be able to read it.
+- `robots.txt` allows general access to articles. The terms of use limit content to personal, non-commercial use, so keep it behind the login and never commit any of it.
+- The X4 Pro can't show Malayalam, so the Malayalam edition would only work on the Viwoods.
+- Vercel's free plan runs a scheduled job at most once a day, at some point within the chosen hour (UTC), for up to 300 seconds.
+- Suggested: build it after Milestone 2, store text only, and delete old issues automatically.
+
+### Decided by the owner
+
+- Malayalam edition only, 20 to 30 articles, once a day.
+- Build this now, together with the EPUB generation it needs, before the rest of Milestone 2. This changes the v1 scope in `PLAN.md`, which still lists RSS import as out of scope.
+
+### Technical decisions
+
+- **Sections and limits:** Kerala 10, India 6, World 5, Sports 5, Cinema 4. These are in `lib/news/mathrubhumi.ts`. The site's main feed was not used because it is mostly features, shopping and videos.
+- **Schedule:** 00:00 UTC, so between 5:30 and 6:30 am in India. Vercel does not retry a failed run, so the next issue covers everything since the last one, up to two days. `npm run news` creates today's issue by hand.
+- **One issue per Indian date.** Running the job twice does nothing the second time. The latest 7 issues are kept in Postgres, and no Blob storage is used.
+- **Pages with under 200 characters are skipped**, because they are usually videos, galleries or previews.
+- **Fetching is limited** to the news site's own address, without redirects, 4 pages at a time.
+- **XHTML is rebuilt from an allowlist** instead of cleaning the original markup, so nothing unexpected gets through and the result is always valid. Links within a page, such as footnotes, lose their link for now. Fix that when saved articles use it.
+- **`jsdom` instead of `linkedom`:** `linkedom` had unfixed high-severity warnings about crafted pages, and Pinne parses any page that is saved.
+- Vercel calls its cron jobs a legacy feature that will move to Schedules, which is in beta. No removal date was found.
+- News text must not be used as a test fixture, because this repository is public.
