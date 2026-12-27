@@ -1,5 +1,5 @@
-import { listIssues, saveIssue } from "../db/news.ts";
 import type { Query } from "../db/client.ts";
+import { listIssues, saveIssue, type IssueKey } from "../db/news.ts";
 import { collectNews } from "./collect.ts";
 
 const HOUR = 3_600_000;
@@ -7,20 +7,38 @@ const HOUR = 3_600_000;
 /** The date in India, as YYYY-MM-DD. */
 export const indianDate = (time: Date) => new Date(time.getTime() + 5.5 * HOUR).toISOString().slice(0, 10);
 
-export type IssueResult = { date: string; articles: number; created: boolean };
+export type IssueResult = IssueKey & { articles: number; created: boolean };
+
+type Options = {
+  /** Do nothing if today already has an issue. Used for scheduled runs, which can repeat. */
+  oncePerDay?: boolean;
+  now?: Date;
+  collect?: typeof collectNews;
+};
 
 /**
- * Creates today's issue, unless it already exists. It covers everything since the last
- * issue, so a missed day is caught up, but goes back at most two days.
+ * Creates an issue for today, as a new version if there already is one. Every version
+ * covers the time since the first issue of the previous day that has one, so a missed
+ * day is caught up, but goes back at most two days.
  */
-export async function createDailyIssue(query: Query, now = new Date(), collect = collectNews): Promise<IssueResult> {
+export async function createIssue(
+  query: Query,
+  { oncePerDay = false, now = new Date(), collect = collectNews }: Options = {},
+): Promise<IssueResult> {
   const date = indianDate(now);
-  const [latest] = await listIssues(query);
-  if (latest?.date === date) return { date, articles: latest.articles, created: false };
+  const issues = await listIssues(query); // newest first
+  const latestToday = issues.find((issue) => issue.date === date);
+  if (latestToday && oncePerDay) {
+    return { date, version: latestToday.version, articles: latestToday.articles, created: false };
+  }
 
-  const age = latest ? now.getTime() - latest.createdAt.getTime() : 24 * HOUR;
+  const previousDate = issues.find((issue) => issue.date < date)?.date;
+  const previous = issues.findLast((issue) => issue.date === previousDate);
+  const age = previous ? now.getTime() - previous.createdAt.getTime() : 24 * HOUR;
   const sections = await collect(new Date(now.getTime() - Math.min(age, 48 * HOUR)));
   const articles = sections.reduce((total, section) => total + section.articles.length, 0);
   if (!articles) throw new Error("No articles were found");
-  return { date, articles, created: await saveIssue(query, date, sections, now) };
+
+  const version = (latestToday?.version ?? 0) + 1;
+  return { date, version, articles, created: await saveIssue(query, { date, version }, sections, now) };
 }

@@ -27,7 +27,7 @@ it.skipIf(!jar).concurrent.each([
     "a news issue",
     () =>
       buildIssueEpub(
-        "2026-12-28",
+        { date: "2026-12-28", version: 2 },
         [
           { name: "കേരളം", articles: [chapter, chapter] },
           { name: "ലോകം", articles: [chapter] },

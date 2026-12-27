@@ -5,7 +5,8 @@ vi.mock("@/lib/db/news", () => db);
 
 import { collectNews, fetchPage } from "@/lib/news/collect";
 import { parseFeed } from "@/lib/news/feed";
-import { createDailyIssue, indianDate } from "@/lib/news/issue";
+import { createIssue, indianDate } from "@/lib/news/issue";
+import { issueName, issueTitle, parseIssueName } from "@/lib/news/epub";
 import { SECTIONS, SITE } from "@/lib/news/mathrubhumi";
 
 const HOUR = 3_600_000;
@@ -68,10 +69,31 @@ describe("collectNews", () => {
   });
 });
 
-describe("createDailyIssue", () => {
+describe("issue names", () => {
+  it.each([
+    [{ date: "2026-12-28", version: 1 }, "2026-12-28", "Mathrubhumi, 28 December 2026"],
+    [{ date: "2026-12-28", version: 2 }, "2026-12-28-2", "Mathrubhumi, 28 December 2026 (version 2)"],
+  ])("names %o", (issue, name, title) => {
+    expect(issueName(issue)).toBe(name);
+    expect(parseIssueName(name)).toEqual(issue);
+    expect(issueTitle(issue)).toBe(title);
+  });
+
+  it.each(["", "2026-13-40", "2026-12-28-0", "2026-12-28-x", "x2026-12-28"])("refuses %j", (name) => {
+    expect(parseIssueName(name)).toBeNull();
+  });
+});
+
+describe("createIssue", () => {
   const sections = [{ name: "A", articles: [{ title: "t", author: null, url: SITE, publishedAt: "", bodyXhtml: "<p/>" }] }];
   const query = vi.fn();
   const collect = vi.fn();
+  const issue = (date: string, version: number, hoursAgo: number) => ({
+    date,
+    version,
+    articles: 9,
+    createdAt: new Date(now.getTime() - hoursAgo * HOUR),
+  });
   beforeEach(() => {
     vi.resetAllMocks();
     db.saveIssue.mockResolvedValue(true);
@@ -86,7 +108,12 @@ describe("createDailyIssue", () => {
 
   it("covers one day the first time", async () => {
     db.listIssues.mockResolvedValue([]);
-    expect(await createDailyIssue(query, now, collect)).toEqual({ date: "2026-12-28", articles: 1, created: true });
+    expect(await createIssue(query, { now, collect })).toEqual({
+      date: "2026-12-28",
+      version: 1,
+      articles: 1,
+      created: true,
+    });
     expect(hoursCovered()).toBe(24);
   });
 
@@ -94,21 +121,33 @@ describe("createDailyIssue", () => {
     [30, 30],
     [200, 48],
   ])("after an issue %i hours ago, covers %i hours", async (age, covered) => {
-    db.listIssues.mockResolvedValue([{ date: "2026-12-26", articles: 9, createdAt: new Date(now.getTime() - age * HOUR) }]);
-    await createDailyIssue(query, now, collect);
+    db.listIssues.mockResolvedValue([issue("2026-12-26", 1, age)]);
+    await createIssue(query, { now, collect });
     expect(hoursCovered()).toBe(covered);
   });
 
-  it("does nothing if today's issue exists", async () => {
-    db.listIssues.mockResolvedValue([{ date: "2026-12-28", articles: 9, createdAt: now }]);
-    expect(await createDailyIssue(query, now, collect)).toEqual({ date: "2026-12-28", articles: 9, created: false });
+  it("adds a version that covers the same time as the first one", async () => {
+    db.listIssues.mockResolvedValue([
+      issue("2026-12-28", 2, 1),
+      issue("2026-12-28", 1, 2),
+      issue("2026-12-27", 2, 10),
+      issue("2026-12-27", 1, 24),
+    ]);
+    expect(await createIssue(query, { now, collect })).toMatchObject({ version: 3, created: true });
+    expect(db.saveIssue.mock.calls[0][1]).toEqual({ date: "2026-12-28", version: 3 });
+    expect(hoursCovered()).toBe(24);
+  });
+
+  it("does nothing on a scheduled run if today has an issue", async () => {
+    db.listIssues.mockResolvedValue([issue("2026-12-28", 1, 0)]);
+    expect(await createIssue(query, { now, collect, oncePerDay: true })).toMatchObject({ version: 1, created: false });
     expect(collect).not.toHaveBeenCalled();
   });
 
   it("does not save an empty issue", async () => {
     db.listIssues.mockResolvedValue([]);
     collect.mockResolvedValue([]);
-    await expect(createDailyIssue(query, now, collect)).rejects.toThrow();
+    await expect(createIssue(query, { now, collect })).rejects.toThrow();
     expect(db.saveIssue).not.toHaveBeenCalled();
   });
 });

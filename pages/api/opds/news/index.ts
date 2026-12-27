@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { query } from "@/lib/db/client";
 import { listIssues } from "@/lib/db/news";
 import { deviceRoute } from "@/lib/device-route";
-import { issueTitle } from "@/lib/news/epub";
+import { issueName, issueTitle } from "@/lib/news/epub";
 import { ACQUISITION_TYPE, acquisitionFeed } from "@/lib/opds/feed";
 
 export default function handler(request: NextApiRequest, response: NextApiResponse) {
@@ -19,12 +19,12 @@ export default function handler(request: NextApiRequest, response: NextApiRespon
           rootUrl: `${origin}/opds`,
         },
         issues.map((issue) => ({
-          id: `urn:pinne:news:${issue.date}`,
-          title: issueTitle(issue.date),
+          id: `urn:pinne:news:${issueName(issue)}`,
+          title: issueTitle(issue),
           author: "Mathrubhumi",
           summary: `${issue.articles} articles`,
           updated: issue.createdAt,
-          epubUrl: `${origin}/opds/news/${issue.date}.epub`,
+          epubUrl: `${origin}/opds/news/${issueName(issue)}.epub`,
         })),
       ),
     };

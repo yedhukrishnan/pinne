@@ -1,17 +1,28 @@
 import { buildBook } from "../epub/build.ts";
+import type { IssueKey } from "../db/news.ts";
 import type { NewsSection } from "./collect.ts";
 
 /** Latin letters, so devices without Malayalam fonts can still show the title. */
-export function issueTitle(date: string): string {
+export function issueTitle({ date, version }: IssueKey): string {
   const day = new Date(`${date}T00:00:00Z`);
-  return `Mathrubhumi, ${day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}`;
+  const name = day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return `Mathrubhumi, ${name}${version > 1 ? ` (version ${version})` : ""}`;
 }
 
-export function buildIssueEpub(date: string, sections: NewsSection[], createdAt: Date): Uint8Array {
+/** Used in the address and the identifier. The first version is just the date. */
+export const issueName = ({ date, version }: IssueKey) => (version > 1 ? `${date}-${version}` : date);
+
+export function parseIssueName(name: string): IssueKey | null {
+  const match = /^(\d{4}-\d{2}-\d{2})(?:-([1-9]\d{0,3}))?$/.exec(name);
+  if (!match || Number.isNaN(Date.parse(match[1]))) return null;
+  return { date: match[1], version: Number(match[2] ?? 1) };
+}
+
+export function buildIssueEpub(issue: IssueKey, sections: NewsSection[], createdAt: Date): Uint8Array {
   const time = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return buildBook({
-    identifier: `urn:pinne:news:${date}`,
-    title: issueTitle(date),
+    identifier: `urn:pinne:news:${issueName(issue)}`,
+    title: issueTitle(issue),
     author: "Mathrubhumi",
     publisher: "Mathrubhumi",
     language: "ml",

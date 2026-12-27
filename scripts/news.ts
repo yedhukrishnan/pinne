@@ -1,6 +1,11 @@
-// Creates today's news issue now, instead of waiting for the schedule. Needs DATABASE_URL in .env.local.
+// Creates a news issue now, as a new version if today already has one. Needs DATABASE_URL in .env.local.
 import { query } from "../lib/db/client.ts";
-import { createDailyIssue } from "../lib/news/issue.ts";
+import { createIssue } from "../lib/news/issue.ts";
 
-const { date, articles, created } = await createDailyIssue(query);
-console.log(`${created ? "Created" : "Already there:"} the issue for ${date}, with ${articles} articles.`);
+const { date, version, articles, created } = await createIssue(query);
+if (created) {
+  console.log(`Created version ${version} of the issue for ${date}, with ${articles} articles.`);
+} else {
+  console.error("Another run created this version at the same time. Run it again for a new one.");
+  process.exitCode = 1;
+}

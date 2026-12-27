@@ -43,6 +43,6 @@ House style: lowercase types, and descriptions that start with a lowercase verb 
 
 - `npm test`: unit and route tests
 - `npm run epubcheck`: validates generated EPUBs (needs Java)
-- `npm run news`: creates today's news issue in the database set in `.env.local`
+- `npm run news`: creates a news issue, or a new version of today's, in the database set in `.env.local`
 - `npm run build:extension`: bundles the extension into `extension/dist`
 - `npm run typecheck` and `npm run build`
