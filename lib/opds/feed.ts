@@ -1,4 +1,4 @@
-import { escapeXml } from "@/lib/xml";
+import { escapeXml } from "../xml.ts";
 
 export const NAVIGATION_TYPE = "application/atom+xml;profile=opds-catalog;kind=navigation";
 export const ACQUISITION_TYPE = "application/atom+xml;profile=opds-catalog;kind=acquisition";
