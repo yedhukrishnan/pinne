@@ -32,6 +32,9 @@ const CSS = `
 .front .kicker { border-top: 1px solid #000; margin-top: 0.8em; padding-top: 0.4em; margin-bottom: 0.1em; }
 .front .first { border-top: 0; margin-top: 0; padding-top: 0; }
 .front .all { text-align: center; font-weight: bold; border: 1px solid #000; margin: 1.2em 0 0; padding: 0.4em; }
+.related { border-top: 1px solid #000; margin: 1.2em 0 0; padding: 0.6em 0 0; }
+.related ul { margin: 0; padding: 0 0 0 1.1em; }
+.related li { margin: 0 0 0.4em; line-height: 1.35; }
 nav .section { display: block; font-size: 1.1em; border-bottom: 2px solid #000; margin: 1.2em 0 0; padding: 0 0 0.2em; }
 nav ol ol li { border-bottom: 1px solid #aaa; padding: 0.5em 0; line-height: 1.35; }
 `;
@@ -48,6 +51,17 @@ function excerpt(bodyXhtml: string, length = 220): string {
   return text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")} …`;
 }
 
+const RELATED_SHOWN = 6;
+
+/** The other headlines about the story, with links to the website. */
+function relatedList({ related = [] }: NewsArticle): string {
+  if (!related.length) return "";
+  const items = related
+    .slice(0, RELATED_SHOWN)
+    .map(({ title, url }) => `<li><a href="${escapeXml(url)}">${escapeXml(title)}</a></li>`);
+  return `\n<div class="related"><p class="kicker">ബന്ധപ്പെട്ട വാർത്തകൾ</p>\n<ul>${items.join("\n")}</ul></div>`;
+}
+
 /** The masthead, the lead story, and the top stories from every section. */
 function frontPage(issue: IssueKey, sections: NewsSection[]): string {
   let number = 0;
@@ -59,12 +73,17 @@ function frontPage(issue: IssueKey, sections: NewsSection[]): string {
   const day = longDate.format(new Date(`${issue.date}T12:00:00Z`));
   const edition = issue.version > 1 ? ` · പതിപ്പ് ${issue.version}` : "";
 
-  const top = stories.flatMap(({ name, articles }, index) => {
-    // The first section already has the lead story.
-    const story = articles[index === 0 ? 1 : 0];
+  // The story with the most related articles leads, or else the first one.
+  const lead = stories
+    .flatMap(({ articles }) => articles)
+    .reduce<(NewsArticle & { file: string }) | undefined>(
+      (best, article) => (best && (best.related?.length ?? 0) >= (article.related?.length ?? 0) ? best : article),
+      undefined,
+    );
+  const top = stories.flatMap(({ name, articles }) => {
+    const story = articles.find((article) => article !== lead);
     return story ? [`<p class="kicker">${escapeXml(name)}</p>\n<p class="story">${link(story)}</p>`] : [];
   });
-  const lead = stories[0]?.articles[0];
   return `<div class="front">
 <div class="masthead"><p class="name">പിന്നെ</p><p class="paper">മാതൃഭൂമി വാർത്തകൾ</p></div>
 <p class="dateline">${day} · ${number} വാർത്തകൾ${edition}</p>
@@ -95,14 +114,14 @@ export function buildIssueEpub(issue: IssueKey, sections: NewsSection[], created
       chapters: section.articles.map((article, index) => {
         const published = new Date(article.publishedAt);
         return {
-          kicker: `${section.name} · ${index + 1}/${section.articles.length}`,
+          kicker: `${article.topic ?? section.name} · ${index + 1}/${section.articles.length}`,
           title: article.title,
           details: [article.author, `${shortDate.format(published)}, ${clock.format(published)}`].filter(
             (line) => line !== null,
           ),
           url: article.url,
           urlLabel: "വെബ്സൈറ്റിൽ വായിക്കുക",
-          bodyXhtml: article.bodyXhtml,
+          bodyXhtml: article.bodyXhtml + relatedList(article),
         };
       }),
     })),

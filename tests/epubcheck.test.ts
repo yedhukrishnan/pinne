@@ -29,7 +29,7 @@ it.skipIf(!jar).concurrent.each([
       buildIssueEpub(
         { date: "2026-12-28", version: 2 },
         [
-          { name: "കേരളം", articles: [chapter, chapter] },
+          { name: "കേരളം", articles: [{ ...chapter, topic: "ആരോഗ്യം", related: [{ title: "<Other> & more", url: "https://e.com/?a=1&b=2" }] }, chapter] },
           { name: "ലോകം", articles: [chapter] },
         ],
         new Date(),

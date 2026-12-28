@@ -34,6 +34,24 @@ export async function getIssue(
   return { sections: row.sections as NewsSection[], createdAt: new Date(row.created_at as string | Date) };
 }
 
+/** The addresses in issues before a date, including the related ones they list. */
+export async function listUsedUrls(query: Query, before: string): Promise<Set<string>> {
+  const rows = await query(
+    `SELECT DISTINCT used.url
+     FROM news_issues,
+       jsonb_array_elements(sections) AS section,
+       jsonb_array_elements(section->'articles') AS article,
+       LATERAL (
+         SELECT article->>'url' AS url
+         UNION ALL
+         SELECT other->>'url' FROM jsonb_array_elements(coalesce(article->'related', '[]')) AS other
+       ) AS used
+     WHERE news_issues.date < $1`,
+    [before],
+  );
+  return new Set(rows.map((row) => row.url as string));
+}
+
 /**
  * Returns false if this version already exists, and never replaces it. Also deletes
  * issues from all but the latest days.

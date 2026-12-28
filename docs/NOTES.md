@@ -8,7 +8,7 @@ Conversations, decisions and findings, newest session last. This file is public:
 
 **Milestone 1:** deployed. Waiting for the owner to create tokens, load the extension and run the checks against the real server.
 
-**Daily news issue:** built ahead of the rest of Milestone 2. Waiting for the owner to set `CRON_SECRET` and check an issue on the Viwoods.
+**Daily news issue:** built ahead of the rest of Milestone 2. The owner confirmed that the new design looks better, and that `CRON_SECRET` is not set, which is why no issue was made on the morning of 2026-12-28. Waiting for the owner to set it in Vercel and redeploy, and to try the more varied selection.
 
 **Milestone 2:** extraction and EPUB generation exist and are used by the news issue. Still to do: use them for saved articles, serve those in the live feed, replace the shared catalogue login with `read` tokens, and add the planned test pages.
 
@@ -101,16 +101,16 @@ The owner would like one EPUB a day with the news from mathrubhumi.com, availabl
 
 ### Decided by the owner
 
-- Malayalam edition only, 20 to 30 articles, once a day.
+- Malayalam edition only, 20 to 30 articles, once a day. (Later raised to about 40, see 2026-12-28.)
 - Build this now, together with the EPUB generation it needs, before the rest of Milestone 2. This changes the v1 scope in `PLAN.md`, which still lists RSS import as out of scope.
 
 ### Technical decisions
 
-- **Sections and limits:** Kerala 14, India 8, World 8. The owner removed Sports and Cinema, and their places were shared out. These are in `lib/news/mathrubhumi.ts`. The site's main feed was not used because it is mostly features, shopping and videos.
+- **Sections and limits:** see 2026-12-28 for the current ones, which are in `lib/news/mathrubhumi.ts`. The owner removed Sports and Cinema. The site's main feed was not used because it is mostly features, shopping and videos.
 - **Schedule:** 00:00 UTC, so between 5:30 and 6:30 am in India. Vercel does not retry a failed run, so the next issue covers everything since the last one, up to two days. `npm run news` creates an issue by hand.
-- **Versions:** the owner asked that running it again keeps the old issue. Each manual run adds a new version of the day's issue, covering the same period as the first. Scheduled runs create only one issue per Indian date, because Vercel can repeat a run. They are recognized by the `x-vercel-cron-schedule` header.
+- **Versions:** the owner asked that running it again keeps the old issue. Each manual run adds a new version of the day's issue, covering at least a day. Scheduled runs create only one issue per Indian date, because Vercel can repeat a run. They are recognized by the `x-vercel-cron-schedule` header.
 - The latest 7 days are kept in Postgres, with all their versions. No Blob storage is used.
-- **Design:** the owner wanted a nicer layout with a front page. An issue has a cover for the device library, a front page, a contents page with sections, and links to the next article. The lead story is simply the newest Kerala article. The styles are simple and set no fonts, so device settings still apply. EPUBs are built on request, so older issues get design changes when downloaded again.
+- **Design:** the owner wanted a nicer layout with a front page. An issue has a cover for the device library, a front page, a contents page with sections, and links to the next article. The lead story is chosen as described under 2026-12-28. The styles are simple and set no fonts, so device settings still apply. EPUBs are built on request, so older issues get design changes when downloaded again.
 - **Pages with under 200 characters are skipped**, because they are usually videos, galleries or previews.
 - **Fetching is limited** to the news site's own address, without redirects, 4 pages at a time.
 - **XHTML is rebuilt from an allowlist** instead of cleaning the original markup, so nothing unexpected gets through and the result is always valid. Links within a page, such as footnotes, lose their link for now. Fix that when saved articles use it.
@@ -118,3 +118,21 @@ The owner would like one EPUB a day with the news from mathrubhumi.com, availabl
 - **`jsdom` is bundled** through `transpilePackages`. Otherwise the job crashed while loading on Vercel, though it worked locally. `jsdom` 27 and later `require()` ESM modules, and the same crash appears locally with `NODE_OPTIONS=--no-experimental-require-module npm start`. Use that to check new packages before deploying. Version 26 avoids the problem but has a known vulnerability.
 - Vercel calls its cron jobs a legacy feature that will move to Schedules, which is in beta. No removal date was found.
 - News text must not be used as a test fixture, because this repository is public.
+
+## 2026-12-28: more variety in the news issue
+
+The owner found the articles too similar. In that day's issue, 7 of 11 Kerala articles were about one story, because the newest articles were taken as they came. That issue also had only 13 articles, because it covered under 13 hours.
+
+### Decided by the owner
+
+- Add literature, books, technology, education, health, money and travel.
+- Include more articles.
+
+### Technical decisions
+
+- **One article per story**, with the other headlines listed at its end as links to the website. The owner was asked whether to have one or two articles for big stories and did not say, so one was chosen.
+- **Finding stories** (`lib/news/stories.ts`): articles are compared by the English words in their addresses and the first letters of the Malayalam words in their titles, ignoring a list of common words. An article must be close to the whole story, because comparing with any one member chained unrelated war news together. This is free but not perfect. An AI model was considered and left out, because it needs a paid service.
+- **Order:** the stories with the most articles come first, and the biggest one leads the front page.
+- **Magazine section:** up to 2 articles from each of the 7 topics, from the last week, because some topics publish only a few times a week. Podcasts and the publisher's book offers are skipped. Related headlines are not shown here, because the matches are too loose.
+- **Limits:** Kerala 12, India 8, World 8 and Magazine 14, so 42 at most. Expect fewer: each feed lists only its latest 20 or so articles, and big stories now count once.
+- **No repeats between days:** articles used or listed on an earlier day are left out. So every issue can cover at least 24 hours, and unused news up to 48 hours old fills empty places.
